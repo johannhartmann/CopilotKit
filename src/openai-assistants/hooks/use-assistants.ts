@@ -6,13 +6,23 @@ import { Message, parseStreamPart } from "@copilotkit/shared";
 
 export type AssistantStatus = "in_progress" | "awaiting_message";
 
+
+export interface UseAssistantResult {
+  messages: Message[];
+  input: string;
+  handleInputChange: (e: any) => void;
+  submitMessage: (e: any) => Promise<void>;
+  status: AssistantStatus;
+  error: unknown;
+}
+
 export function experimental_useAssistant({
   api,
   threadId: threadIdParam,
 }: {
   api: string;
   threadId?: string | undefined;
-}) {
+}): UseAssistantResult {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [threadId, setThreadId] = useState<string | undefined>(undefined);
