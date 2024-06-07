@@ -33,15 +33,15 @@ import {
   ToolMessage,
 } from "@langchain/core/messages";
 import { IterableReadableStream } from "@langchain/core/utils/stream";
-import { CopilotKitServiceAdapter } from "../types";
-import { writeChatCompletionChunk, writeChatCompletionEnd } from "../utils";
+import { CopilotServiceAdapter } from "../service-adapter";
+import { writeChatCompletionChunk, writeChatCompletionEnd } from "../../utils";
 import {
   CopilotKitResponse,
   CopilotRuntimeChatCompletionRequest,
   CopilotRuntimeChatCompletionResponse,
-} from "../types/service-adapter";
-import { SingleChunkReadableStream } from "../utils";
-import { MessageInput } from "../graphql/inputs/message.input";
+} from "../service-adapter";
+import { SingleChunkReadableStream } from "../../utils";
+import { MessageInput } from "../../graphql/inputs/message.input";
 
 export type LangChainMessageStream = IterableReadableStream<BaseMessageChunk>;
 export type LangChainReturnType = LangChainMessageStream | BaseMessageChunk | string | AIMessage;
@@ -54,7 +54,7 @@ interface LangChainAdapterOptions {
   chainFn: (parameters: ChainFnParameters) => Promise<LangChainReturnType>;
 }
 
-export class LangChainAdapter implements CopilotKitServiceAdapter {
+export class LangChainAdapter implements CopilotServiceAdapter {
   /**
    * To use LangChain as a backend, provide a handler function to the adapter with your custom LangChain logic.
    */
@@ -130,37 +130,41 @@ export class LangChainAdapter implements CopilotKitServiceAdapter {
         newMessages.push(new HumanMessage(message.content));
       } else if (message.role === "assistant") {
         // TODO-PROTOCOL: implement function calls
-        //
-        // if (message.function_call) {
-        //   newMessages.push(
-        //     new AIMessage({
-        //       content: "",
-        //       tool_calls: [
-        //         {
-        //           id: message.function_call.name + "-" + forwardedProps.messages.indexOf(message),
-        //           args: JSON.parse(message.function_call.arguments),
-        //           name: message.function_call.name,
-        //         },
-        //       ],
-        //     }),
-        //   );
-        // } else {
-        newMessages.push(new AIMessage(message.content));
-        // }
+
+        // @ts-ignore
+        if (message.function_call) {
+          newMessages.push(
+            new AIMessage({
+              content: "",
+              tool_calls: [
+                {
+                  // @ts-ignore
+                  id: message.function_call.name + "-" + forwardedProps.messages.indexOf(message),
+                  // @ts-ignore
+                  args: JSON.parse(message.function_call.arguments),
+                  // @ts-ignore
+                  name: message.function_call.name,
+                },
+              ],
+            }),
+          );
+        } else {
+          newMessages.push(new AIMessage(message.content));
+        }
       } else if (message.role === "system") {
         newMessages.push(new SystemMessage(message.content));
       }
       // TODO-PROTOCOL: implement function calls
-      //
-      // else if (message.role == "function") {
-      //   // An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'
-      //   newMessages.push(
-      //     new ToolMessage({
-      //       content: message.content,
-      //       tool_call_id: message.name + "-" + (forwardedProps.messages.indexOf(message) - 1),
-      //     }),
-      //   );
-      // }
+      else if (message.role == "function") {
+        // An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'
+        newMessages.push(
+          new ToolMessage({
+            content: message.content,
+            // @ts-ignore
+            tool_call_id: message.name + "-" + (forwardedProps.messages.indexOf(message) - 1),
+          }),
+        );
+      }
     }
 
     return newMessages;
